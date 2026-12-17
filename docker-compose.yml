@@ -1,0 +1,59 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: practicedesk
+      POSTGRES_PASSWORD: practicedesk
+      POSTGRES_DB: practicedesk
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U practicedesk -d practicedesk"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://practicedesk:practicedesk@db:5432/practicedesk
+      STORAGE_DIR: /data/storage
+    volumes:
+      - doc_storage:/data/storage
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+    command: ["python", "worker/main.py"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://practicedesk:practicedesk@db:5432/practicedesk
+      STORAGE_DIR: /data/storage
+    volumes:
+      - doc_storage:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  doc_storage:
